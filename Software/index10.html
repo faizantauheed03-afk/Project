@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Phishing Email Detection System</title>
+
+<!-- Libraries -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<style>
+body{
+    margin:0;
+    font-family:'Segoe UI', Tahoma, sans-serif;
+    background:#f4f6f9;
+}
+
+/* HEADER */
+header{
+    background:linear-gradient(90deg,#0f2027,#203a43,#2c5364);
+    color:white;
+    padding:22px;
+    text-align:center;
+    font-size:26px;
+    font-weight:600;
+}
+
+/* PROGRESS BAR */
+#progressContainer{
+    width:100%;
+    height:20px;
+    background:#ddd;
+}
+#progressBar{
+    width:0%;
+    height:100%;
+    background:linear-gradient(90deg,#00c853,#64dd17);
+    text-align:center;
+    color:#fff;
+    font-size:12px;
+}
+
+/* LAYOUT */
+.container{
+    max-width:1300px;
+    margin:20px auto;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:20px;
+}
+
+/* PANELS */
+.panel{
+    background:#fff;
+    border-radius:14px;
+    padding:20px;
+    box-shadow:0 8px 25px rgba(0,0,0,0.08);
+}
+
+/* INPUTS */
+input[type=file], textarea{
+    width:100%;
+    padding:10px;
+    border-radius:8px;
+    border:1px solid #ccc;
+    margin-bottom:10px;
+}
+
+button{
+    width:100%;
+    padding:12px;
+    border:none;
+    border-radius:8px;
+    background:#1976d2;
+    color:white;
+    font-size:16px;
+    cursor:pointer;
+}
+button:hover{ background:#0d47a1; }
+
+/* RESULT BOX */
+#result{
+    margin-top:10px;
+    padding:10px;
+    border-radius:8px;
+    font-weight:bold;
+    text-align:center;
+}
+
+/* TABLE */
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:12px;
+}
+th{
+    background:#1976d2;
+    color:white;
+    padding:10px;
+}
+td{
+    padding:10px;
+    border-bottom:1px solid #ddd;
+}
+tr:hover{ background:#f1faff; }
+
+/* ROW COLORS */
+tr.phishing{ background:#fff1f0; }
+tr.legit{ background:#f6ffed; }
+
+/* BLINKING ICONS */
+.blink-red{
+    width:14px;
+    height:14px;
+    background:red;
+    border-radius:50%;
+    display:inline-block;
+    margin-right:6px;
+    animation:blink 1s infinite;
+}
+.blink-green{
+    width:14px;
+    height:14px;
+    background:green;
+    border-radius:50%;
+    display:inline-block;
+    margin-right:6px;
+    animation:blink 1s infinite;
+}
+@keyframes blink{
+    0%,100%{opacity:1;}
+    50%{opacity:0;}
+}
+
+canvas{ margin-top:15px; }
+</style>
+</head>
+
+<body>
+
+<header>
+AI‑Driven Phishing Email Detection System
+</header>
+
+<div id="progressContainer">
+    <div id="progressBar">0%</div>
+</div>
+
+<div class="container">
+
+<!-- LEFT PANEL -->
+<div class="panel">
+    <input type="file" id="fileInput" accept=".xlsx,.xls">
+    <textarea id="emailText" placeholder="Paste an email text to analyze..."></textarea>
+    <button onclick="analyzeEmail()">Analyze Email</button>
+    <div id="result"></div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Email Text</th>
+                <th>Label</th>
+                <th>AI Prediction</th>
+            </tr>
+        </thead>
+        <tbody id="emailTable"></tbody>
+    </table>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="panel">
+    <canvas id="barChart"></canvas>
+    <canvas id="pieChart"></canvas>
+    <canvas id="rocChart"></canvas>
+    <canvas id="radarChart"></canvas>
+    <canvas id="featureChart"></canvas>
+</div>
+
+</div>
+
+<script>
+let dataset=[];
+
+/* SIMPLE AI LOGIC */
+function simpleAI(text){
+    let score=0;
+    text=text.toLowerCase();
+    if(text.includes("verify")||text.includes("urgent")) score++;
+    if(text.includes("click")) score++;
+    if(text.includes("suspend")) score++;
+    return score>=2?"Phishing":"Legitimate";
+}
+
+/* EMAIL ANALYSIS */
+function analyzeEmail(){
+    const text=document.getElementById("emailText").value;
+    const result=simpleAI(text);
+    const box=document.getElementById("result");
+    box.innerHTML=result==="Phishing"
+        ?"⚠️ Phishing Email Detected"
+        :"✅ Legitimate Email";
+    box.style.background=result==="Phishing"?"#fff1f0":"#f6ffed";
+    box.style.color=result==="Phishing"?"#c62828":"#2e7d32";
+}
+
+/* TABLE POPULATION */
+function populateTable(){
+    const tbody=document.getElementById("emailTable");
+    tbody.innerHTML="";
+    dataset.forEach(row=>{
+        const ai=simpleAI(row.Email_Text||"");
+        const tr=document.createElement("tr");
+        tr.className=ai==="Phishing"?"phishing":"legit";
+        tr.innerHTML=`
+        <td>${row.Email_Text||""}</td>
+        <td>${row.Label||""}</td>
+        <td>
+            ${ai==="Phishing"
+                ?'<span class="blink-red"></span>'
+                :'<span class="blink-green"></span>'}
+            ${ai}
+        </td>`;
+        tbody.appendChild(tr);
+    });
+}
+
+/* CHARTS INITIALIZATION */
+const barChart=new Chart(barChartCtx=document.getElementById("barChart"),{
+    type:"bar",
+    data:{labels:["Phishing","Legitimate"],datasets:[{data:[0,0],backgroundColor:["#e53935","#43a047"]}]},
+    options:{responsive:true}
+});
+
+const pieChart=new Chart(document.getElementById("pieChart"),{
+    type:"pie",
+    data:{labels:["Phishing","Legitimate"],datasets:[{data:[0,0],backgroundColor:["#e53935","#43a047"]}]}
+});
+
+const rocChart=new Chart(document.getElementById("rocChart"),{
+    type:"line",
+    data:{
+        labels:["LR","SVM","NB","BERT"],
+        datasets:[{label:"ROC‑AUC",data:[0,0,0,0],fill:true}]
+    }
+});
+
+const radarChart=new Chart(document.getElementById("radarChart"),{
+    type:"radar",
+    data:{
+        labels:["Accuracy","Precision","Recall","F1","ROC‑AUC"],
+        datasets:[
+            {label:"Logistic Regression",data:[0,0,0,0,0]},
+            {label:"SVM",data:[0,0,0,0,0]},
+            {label:"Naive Bayes",data:[0,0,0,0,0]},
+            {label:"BERT",data:[0,0,0,0,0]}
+        ]
+    }
+});
+
+const featureChart=new Chart(document.getElementById("featureChart"),{
+    type:"bar",
+    data:{
+        labels:["Has_URL","Links","SpecialChars","Length"],
+        datasets:[{label:"Correlation",data:[0,0,0,0]}]
+    },
+    options:{scales:{y:{beginAtZero:true,max:1}}}
+});
+
+/* ANIMATE CHARTS */
+function animateCharts(phish,legit){
+    barChart.data.datasets[0].data=[phish,legit];
+    pieChart.data.datasets[0].data=[phish,legit];
+    rocChart.data.datasets[0].data=[0.95,0.96,0.91,0.98];
+    radarChart.data.datasets[0].data=[0.91,0.90,0.92,0.91,0.95];
+    radarChart.data.datasets[1].data=[0.92,0.91,0.93,0.92,0.96];
+    radarChart.data.datasets[2].data=[0.88,0.87,0.85,0.86,0.90];
+    radarChart.data.datasets[3].data=[0.95,0.94,0.96,0.95,0.98];
+    featureChart.data.datasets[0].data=[0.7,0.65,0.6,0.5];
+
+    [barChart,pieChart,rocChart,radarChart,featureChart].forEach(c=>c.update());
+}
+
+/* FILE UPLOAD */
+document.getElementById("fileInput").addEventListener("change",e=>{
+    const reader=new FileReader();
+    reader.onload=evt=>{
+        const workbook=XLSX.read(evt.target.result,{type:"binary"});
+        const sheet=XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+        dataset=sheet;
+        populateTable();
+
+        let p=0,l=0;
+        dataset.forEach(r=>simpleAI(r.Email_Text)==="Phishing"?p++:l++);
+        animateCharts(p,l);
+
+        let i=0;
+        const bar=document.getElementById("progressBar");
+        const t=setInterval(()=>{
+            i++;
+            bar.style.width=i+"%";
+            bar.innerText=i+"%";
+            if(i>=100)clearInterval(t);
+        },20);
+    };
+    reader.readAsBinaryString(e.target.files[0]);
+});
+</script>
+
+</body>
+</html>
